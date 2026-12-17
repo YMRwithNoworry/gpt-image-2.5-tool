@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GPT Image 2.5 调用工具 · Flare / Sunburst</title>
+<title>GPT Image API 调用工具 · Flare / Sunburst</title>
 <style>
 :root{
   --bg:#0b0e13; --panel:#141a22; --panel2:#1a222c; --line:#26313d;
@@ -155,8 +155,8 @@ pre{margin:0;padding:12px 14px;border-top:1px solid var(--line);background:#0a0e
     <div class="brand">
       <div class="logo">◈</div>
       <div>
-        <h1>GPT Image 2.5 调用工具</h1>
-        <p>gpt-image-2.5-flare / gpt-image-2.5-sunburst · 全参数支持</p>
+        <h1>GPT Image API 调用工具</h1>
+        <p>默认 gpt-image-2.6-sunburst · 全参数支持</p>
       </div>
     </div>
     <div class="status"><span id="statusDot" class="dot"></span><span id="statusText">就绪</span></div>
@@ -171,7 +171,7 @@ pre{margin:0;padding:12px 14px;border-top:1px solid var(--line);background:#0a0e
           <div class="field">
             <label>Base URL</label>
             <input type="text" id="baseUrl" placeholder="https://api.openai.com">
-            <span class="hint">官方填 https://api.openai.com；第三方中转填对应地址（不要带 /v1）</span>
+            <span class="hint">官方填 https://api.openai.com；中转地址不要带 /v1。beiluoxi.xyz 请先启动 cors_proxy.py，再填 http://127.0.0.1:8765</span>
           </div>
           <div class="field">
             <label>API Key <span class="hint">仅保存在本机浏览器</span></label>
@@ -192,21 +192,21 @@ pre{margin:0;padding:12px 14px;border-top:1px solid var(--line);background:#0a0e
       <div class="card">
         <h2>模型选择</h2>
         <div class="models">
-          <label class="mcard on" id="cardFlare">
-            <input type="radio" name="model" value="flare" checked>
-            <div class="nm">Flare <span class="tag">默认 · 快</span></div>
-            <div class="ds">通用首选。日常出图、批量生成、快速原型，延迟比上一代低约 50%。</div>
+          <label class="mcard" id="cardFlare">
+            <input type="radio" name="model" value="flare">
+            <div class="nm">Flare <span class="tag">快</span></div>
+            <div class="ds">快速生成。适合日常出图、批量生成与快速原型。</div>
             <div class="mid" id="idFlare">gpt-image-2.5-flare</div>
           </label>
-          <label class="mcard" id="cardSunburst">
-            <input type="radio" name="model" value="sunburst">
-            <div class="nm">Sunburst <span class="tag">精修 · 准</span></div>
+          <label class="mcard on" id="cardSunburst">
+            <input type="radio" name="model" value="sunburst" checked>
+            <div class="nm">Sunburst <span class="tag">默认 · 精修 · 准</span></div>
             <div class="ds">编辑精度优先。保留原图细节、只改指定区域，适合商品图与广告素材。</div>
-            <div class="mid" id="idSunburst">gpt-image-2.5-sunburst</div>
+            <div class="mid" id="idSunburst">gpt-image-2.6-sunburst</div>
           </label>
         </div>
         <div class="row" style="margin-top:12px">
-          <label class="check"><input type="checkbox" id="lockSnapshot"> 锁定快照版本（-2026-09-08），生产环境更稳定</label>
+          <label class="check"><input type="checkbox" id="lockSnapshot"> 锁定快照版本（-2026-09-08，仅适用于 2.5 Flare）</label>
           <div class="field">
             <label>自定义模型 ID（填写后覆盖上面的选择）</label>
             <input type="text" id="customModel" placeholder="留空则使用所选模型">
@@ -451,7 +451,7 @@ pre{margin:0;padding:12px 14px;border-top:1px solid var(--line);background:#0a0e
 
 /* ===================== 常量 ===================== */
 var PRICE = { output: 30/1e6, imageInput: 8/1e6, textInput: 5/1e6 };
-var MODEL_IDS = { flare: "gpt-image-2.5-flare", sunburst: "gpt-image-2.5-sunburst" };
+var MODEL_IDS = { flare: "gpt-image-2.5-flare", sunburst: "gpt-image-2.6-sunburst" };
 var SNAPSHOT = "-2026-09-08";
 
 /* 每张图输出 token 参考表（官方/网关公布值） */
@@ -530,7 +530,7 @@ function currentModel(){
   var custom = $("#customModel").value.trim();
   if (custom) return custom;
   var base = MODEL_IDS[document.querySelector("input[name=model]:checked").value];
-  return $("#lockSnapshot").checked ? base + SNAPSHOT : base;
+  return $("#lockSnapshot").checked && /^gpt-image-2\.5-/.test(base) ? base + SNAPSHOT : base;
 }
 function currentPixels(){
   if ($("#sizeMode").value === "ratio"){
@@ -558,19 +558,19 @@ function refreshCost(){
   var n = parseInt($("#pN").value, 10) || 1;
   var per = est.tokens * PRICE.output;
   var total = per * n;
-  $("#costHint").textContent = (est.exact ? "" : "≈") + est.tokens + " tokens/张 · " + money(per) + "/张 · 共 " + money(total);
+  $("#costHint").textContent = (est.exact ? "" : "≈") + est.tokens + " tokens/张 · 预估 " + money(per) + "/张 · 共 " + money(total);
   $("#mModel").textContent = currentModel();
   $("#mQuality").textContent = $("#pQuality").value;
   $("#mSize").textContent = ($("#sizeMode").value === "ratio")
     ? ($("#pRatio").value + " @ " + $("#pResolution").value + " (" + currentPixels() + ")")
     : currentPixels();
   $("#mTokens").textContent = (est.exact ? "" : "≈") + (est.tokens * n);
-  $("#mCost").textContent = money(total) + " 输出";
+  $("#mCost").textContent = money(total) + " 预估";
 }
 function refreshModelIds(){
   var suffix = $("#lockSnapshot").checked ? SNAPSHOT : "";
   $("#idFlare").textContent = MODEL_IDS.flare + suffix;
-  $("#idSunburst").textContent = MODEL_IDS.sunburst + suffix;
+  $("#idSunburst").textContent = MODEL_IDS.sunburst;
   $("#effModel").value = currentModel();
 }
 function updateVisibility(){
@@ -679,7 +679,7 @@ function refreshPreview(){
     "2.5 相对 2 代的变化：新增 xhigh / max 两档；同名 high 的 token 预算约为旧版 medium，",
     "所以从 2 代迁移过来时，若想保持旧 high 的画质，应把 quality 调到 max。",
     "",
-    "quality=auto 时由模型运行时决定档位，费用按实际 usage 结算。",
+    "quality=auto 时由模型运行时决定档位。费用按响应 usage 和工具内置费率估算，2.6 实际价格以服务商账单为准。",
     "流式 partial_images 每张分片额外计 100 输出 token。"
   ].join("\n");
   $("#usageNote").textContent = note;
@@ -711,7 +711,7 @@ async function requestJson(url, opts, retries){
       res = await fetchWithTimeout(url, opts, timeoutMs);
     } catch (e){
       if (e.name === "AbortError") throw new Error("请求已停止或超时（" + (timeoutMs/1000) + "s）");
-      throw new Error("网络错误：" + e.message + "（若为 CORS/跨域失败，请确认 Base URL 允许浏览器直连）");
+      throw new Error("网络错误：" + e.message + "（beiluoxi.xyz 请启动 cors_proxy.py，并将 Base URL 设为 http://127.0.0.1:8765）");
     }
     var text = await res.text();
     var json = null;
@@ -975,8 +975,8 @@ async function run(){
     var secs = ((performance.now() - t0) / 1000).toFixed(1);
     $("#mTime").textContent = secs + "s";
     if (info){
-      logLine("完成：输出 " + info.outT + " tokens，输入 " + info.inT + " tokens，实际费用约 " + money(info.cost), "s");
-      $("#mCost").textContent = money(info.cost) + " 实际";
+      logLine("完成：输出 " + info.outT + " tokens，输入 " + info.inT + " tokens，按工具内置费率估算约 " + money(info.cost), "s");
+      $("#mCost").textContent = money(info.cost) + " 估算";
     } else {
       logLine("完成：共 " + imgs.length + " 张，耗时 " + secs + "s（响应未返回 usage）", "s");
     }

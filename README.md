@@ -1,8 +1,8 @@
-# GPT Image 2.5 调用工具
+# GPT Image API 调用工具
 
-一个**零依赖、单文件**的网页工具，用于调用 OpenAI 的 **GPT Image 2.5** 图像接口（`gpt-image-2.5-flare` / `gpt-image-2.5-sunburst`）。
+一个网页工具，用于调用 OpenAI 兼容的图像接口。默认使用 `gpt-image-2.6-sunburst`，也可以选择 `gpt-image-2.5-flare` 或填写自定义模型 ID。
 
-双击 `index.html` 就能用：不用装 Python / Node / 任何依赖，也不用起服务。
+直接打开 `index.html` 即可使用支持浏览器跨域的 API。调用 `beiluoxi.xyz` 时，需额外运行仓库中的本地 CORS 转发器。
 
 ---
 
@@ -10,12 +10,12 @@
 
 | 能力 | 说明 |
 | --- | --- |
-| 模型切换 | 卡片式单选 **Flare / Sunburst**，可一键锁定快照版本 `-2026-09-08`，也可直接填自定义模型 ID |
+| 模型切换 | 默认选择 `gpt-image-2.6-sunburst`，也可选择 `gpt-image-2.5-flare` 或填写自定义模型 ID |
 | 文生图 | `POST /v1/images/generations` |
 | 图生图 / 编辑 | `POST /v1/images/edits`，最多 16 张参考图 + PNG 透明蒙版局部重绘。样图可在提示词框左下角**点按钮上传**，也可**拖拽**或 **Ctrl+V 粘贴** |
 | 全参数 | `n` / `size` / `resolution` / `quality` / `output_format` / `output_compression` / `background` / `moderation` / `partial_images`(流式) / `user` |
 | 实时预览 | 流式模式下分片预览，出图即显示 |
-| 费用预估 | 发送前按尺寸 × 质量给出 token 与美元预估；返回后按真实 `usage` 结算显示实际费用 |
+| 费用预估 | 发送前按尺寸 × 质量估算 token 与费用；返回后按 `usage` 和工具内置费率显示估算 |
 | 请求预览 | 自动生成可直接复制执行的 `curl` 命令 |
 | 异步网关 | 兼容返回 `task_id` 的中转服务，自动轮询任务结果 |
 | 结果处理 | 网格预览、放大、单张下载、批量下载、复制 Base64、原始响应 JSON |
@@ -26,8 +26,8 @@
 ## 快速开始
 
 1. 双击打开 [index.html](index.html)。
-2. 填 **API Key**（`sk-...`）。Base URL 默认 `https://api.openai.com`。
-3. 选模型：**Flare**（默认，快）或 **Sunburst**（精修准）。
+2. 填 API Key。Base URL 默认 `https://api.openai.com`。
+3. 默认模型为 **Sunburst**，模型 ID 是 `gpt-image-2.6-sunburst`。
 4. 写提示词，调参数，点「开始生成」。
 5. 出图后可单张下载 / 批量下载 / 复制 Base64。
 
@@ -61,8 +61,18 @@
 
 ### 用第三方中转
 
-Base URL 填中转站地址（**不要带 `/v1`**），例如 `https://api.example.com`。
+Base URL 填中转站地址（不要带 `/v1`），例如 `https://api.example.com`。
 如果中转返回的是 `task_id`，勾选参数区底部的 **「异步网关模式」**，工具会自动轮询任务直到出图。
+
+### 使用 beiluoxi.xyz
+
+`beiluoxi.xyz` 的 API 可正常接受图像生成请求，但浏览器从本地网页直连时会被 CORS 预检拦截。用 Python 运行仓库内的转发器即可通过本机转发请求，不需要安装第三方依赖。
+
+```powershell
+py cors_proxy.py
+```
+
+保持终端运行，在网页的 Base URL 填 `http://127.0.0.1:8765`，API Key 仍填在网页中。转发器只监听本机地址，只转发到 `https://beiluoxi.xyz`，不会保存或记录 API Key。按 `Ctrl+C` 停止。
 
 ---
 
@@ -70,12 +80,10 @@ Base URL 填中转站地址（**不要带 `/v1`**），例如 `https://api.examp
 
 | 模型 | 定位 | 适用场景 |
 | --- | --- | --- |
-| `gpt-image-2.5-flare` | 默认选项，**更快**（比上一代延迟低约 50%） | 社交内容、商品图、批量生成、快速原型 |
-| `gpt-image-2.5-sunburst` | **编辑精度优先**，速度慢一些 | 生产级商品图、广告素材、多轮精细编辑 |
+| `gpt-image-2.5-flare` | 可选模型 | 社交内容、商品图、批量生成、快速原型 |
+| `gpt-image-2.6-sunburst` | **默认模型** | 生产级商品图、广告素材、多轮精细编辑 |
 
-两者**同价**，选谁只是「速度 ↔ 编辑精度」的取舍。不确定就先用 Flare。
-
-想锁定输出稳定，勾选「锁定快照版本」，模型 ID 会变成 `gpt-image-2.5-flare-2026-09-08` 这种形式。
+快照版本选项只对 `gpt-image-2.5-flare` 生效。Sunburst 使用服务端提供的当前模型 ID。
 
 ---
 
@@ -85,7 +93,7 @@ Base URL 填中转站地址（**不要带 `/v1`**），例如 `https://api.examp
 
 | 参数 | 取值 | 说明 |
 | --- | --- | --- |
-| `model` | `gpt-image-2.5-flare` / `gpt-image-2.5-sunburst` | 必填 |
+| `model` | `gpt-image-2.5-flare` / `gpt-image-2.6-sunburst` | 必填 |
 | `prompt` | 文本 | 必填。描述主体、场景、构图、风格、光线，以及要保留 / 要改的部分 |
 | `n` | 1 ~ 4 | 一次生成几张 |
 | `size` | `auto` / 精确像素 / 宽高比 | 见下方尺寸说明 |
@@ -135,6 +143,8 @@ Base URL 填中转站地址（**不要带 `/v1`**），例如 `https://api.examp
 
 按 token 计费（每 100 万 token）：
 
+下表用于工具内的费用估算。`gpt-image-2.6-sunburst` 在中转服务上的实际费率以服务商账单为准。
+
 | 项目 | 单价 |
 | --- | --- |
 | 图像输出 | $30 |
@@ -155,14 +165,14 @@ Base URL 填中转站地址（**不要带 `/v1`**），例如 `https://api.examp
 
 > **从 2 代迁移要注意**：2.5 的 `high` 大约等于 2 代的 `medium` 预算。想保持 2 代 `high` 的画质，应把 quality 调到 `max`；反之如果只是迁移代码不改参数，画质会下降但便宜约 4 倍。
 
-工具会在发送前给出预估，并在响应返回后按真实 `usage` 显示实际费用。
+工具会在发送前给出预估，并在响应返回后按 `usage` 和内置费率更新估值。实际账单以服务商为准。
 
 ---
 
 ## 常见问题
 
-**浏览器直连报 CORS / 跨域错误？**
-官方 `api.openai.com` 允许浏览器直连。如果被拦截，通常是网络环境或用了不允许跨域的中转，换一个 Base URL 即可。
+**beiluoxi.xyz 报网络错误或 CORS？**
+启动 `py cors_proxy.py`，再将 Base URL 设为 `http://127.0.0.1:8765`。该中转站的浏览器预检请求返回 403，本地转发器会代为发出 API 请求。
 
 **报 429 限流？**
 工具会读取 `Retry-After` 自动重试（次数可配）。图像接口的配额是**每分钟图片数**，降并发即可。
@@ -177,7 +187,7 @@ Base URL 填中转站地址（**不要带 `/v1`**），例如 `https://api.examp
 复杂提示词官方文档说最长可能处理 2 分钟，Sunburst 比 Flare 更慢。工具默认超时 180 秒，可在「接口配置」里调大。
 
 **API Key 安全吗？**
-工具是纯前端页面，Key 只在你本机浏览器里，直接发给你填的 Base URL。不勾选「记住配置」就不会落盘。
+API Key 从网页发送到所填 Base URL。使用本地转发器时，Key 会经本机内存转发到 `beiluoxi.xyz`，转发器不会记录或保存它。不勾选「记住配置」就不会落盘。
 
 ---
 
@@ -185,7 +195,8 @@ Base URL 填中转站地址（**不要带 `/v1`**），例如 `https://api.examp
 
 ```
 .
-├── index.html   # 全部功能都在这个文件里（HTML + CSS + JS，无外部依赖）
+├── index.html     # 网页工具（HTML + CSS + JS）
+├── cors_proxy.py  # beiluoxi.xyz 本地 CORS 转发器（仅使用 Python 标准库）
 └── README.md
 ```
 
